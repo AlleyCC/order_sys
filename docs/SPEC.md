@@ -727,6 +727,8 @@ users ──< user_roles >── roles ──< role_resources >── resources(
 
 手動結算訂單（用於 FAILED 狀態重試，或自動重試次數用完、停在 CLOSED 的訂單）。正常流程由 DelayQueue 自動觸發結算。
 
+**權限:** 僅開團者、客服（`CUSTOMER_SERVICE`）或超級管理員（`SUPER_ADMIN`）可呼叫;參與者與其他使用者回 403。權限檢查在訂單狀態檢查之前（訂單不存在仍回 404）。
+
 **Request:**
 
 | 位置 | 欄位 | 型別 | 必填 | 說明 |
@@ -740,10 +742,11 @@ users ──< user_roles >── roles ──< role_resources >── resources(
 { "message": "扣款成功" }
 ```
 
-**Response 404 Not Found / 400 Bad Request / 409 Conflict:**
+**Response 404 Not Found / 403 Forbidden / 400 Bad Request / 409 Conflict:**
 
 ```json
 { "status": 404, "detail": "訂單不存在" }
+{ "status": 403, "detail": "僅開團者、客服或超級管理員可結算訂單" }
 { "status": 409, "detail": "該訂單已結算，無法進行付款" }
 { "status": 409, "detail": "訂單狀態已變更，無法結算" }
 { "status": 400, "detail": "餘額不足:alice, bob" }

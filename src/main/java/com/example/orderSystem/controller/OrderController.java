@@ -110,9 +110,11 @@ public class OrderController {
     }
 
     @PostMapping("/order/pay_order")
-    @Operation(summary = "結算訂單並對參與者扣款")
-    public ResponseEntity<Map<String, String>> payOrder(@RequestBody Map<String, String> body) {
-        orderService.payOrder(body.get("orderId"));
+    @Operation(summary = "結算訂單並對參與者扣款（限開團者、客服或超級管理員）")
+    public ResponseEntity<Map<String, String>> payOrder(
+            @RequestBody Map<String, String> body,
+            @AuthenticationPrincipal String userId) {
+        orderService.payOrder(body.get("orderId"), userId);
         return ResponseEntity.ok(Map.of("message", "扣款成功"));
     }
 }

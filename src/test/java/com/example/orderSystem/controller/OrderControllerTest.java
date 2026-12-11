@@ -1075,10 +1075,10 @@ class OrderControllerTest extends AbstractIntegrationTest {
         }
 
         @Test
-        @DisplayName("OPEN 訂單 → 400")
+        @DisplayName("開團者結算自己 OPEN 的訂單 → 400")
         void stillOpen() throws Exception {
             mockMvc.perform(post("/order/pay_order")
-                            .header("Authorization", "Bearer " + aliceToken)
+                            .header("Authorization", "Bearer " + bobToken)
                             .contentType(MediaType.APPLICATION_JSON)
                             .content("{\"orderId\":\"ord-002\"}"))
                     .andExpect(status().isBadRequest());
@@ -1092,6 +1092,72 @@ class OrderControllerTest extends AbstractIntegrationTest {
                             .contentType(MediaType.APPLICATION_JSON)
                             .content("{\"orderId\":\"nonexistent\"}"))
                     .andExpect(status().isNotFound());
+        }
+
+        @Test
+        @DisplayName("非開團者、且無客服/超管角色 → 403,不扣款、訂單維持 CLOSED")
+        void notOwnerWithoutRescueRole() throws Exception {
+            String owner = seedPayUser("pay-owner", 0);
+            String ming = seedPayUser("pay-ming", 500);
+            String orderId = seedClosedOrder(owner, ming);
+
+            mockMvc.perform(post("/order/pay_order")
+                            .header("Authorization", "Bearer " + rescuerToken)
+                            .contentType(MediaType.APPLICATION_JSON)
+                            .content("{\"orderId\":\"" + orderId + "\"}"))
+                    .andExpect(status().isForbidden());
+
+            assertThat(orderMapper.selectById(orderId).getStatus()).isEqualTo(OrderStatus.CLOSED);
+            assertThat(userMapper.selectById(ming).getBalance()).isEqualTo(500L);
+        }
+
+        @Test
+        @DisplayName("參與者(非開團者)也不能觸發結算 → 403")
+        void participantCannotSettle() throws Exception {
+            String owner = seedPayUser("pay-owner", 0);
+            String ming = seedPayUser("pay-ming", 500);
+            String orderId = seedClosedOrder(owner, ming);
+
+            mockMvc.perform(post("/order/pay_order")
+                            .header("Authorization", "Bearer " + jwtUtils.generateAccessToken(ming))
+                            .contentType(MediaType.APPLICATION_JSON)
+                            .content("{\"orderId\":\"" + orderId + "\"}"))
+                    .andExpect(status().isForbidden());
+
+            assertThat(orderMapper.selectById(orderId).getStatus()).isEqualTo(OrderStatus.CLOSED);
+        }
+
+        @Test
+        @DisplayName("客服結算他人發起的 CLOSED 訂單 → 200,狀態轉 SETTLED")
+        void customerServiceSettlesOthersOrder() throws Exception {
+            String owner = seedPayUser("pay-owner", 0);
+            String ming = seedPayUser("pay-ming", 500);
+            String orderId = seedClosedOrder(owner, ming);
+            setRescuerRoles("CUSTOMER_SERVICE");
+
+            mockMvc.perform(post("/order/pay_order")
+                            .header("Authorization", "Bearer " + rescuerToken)
+                            .contentType(MediaType.APPLICATION_JSON)
+                            .content("{\"orderId\":\"" + orderId + "\"}"))
+                    .andExpect(status().isOk());
+
+            assertThat(orderMapper.selectById(orderId).getStatus()).isEqualTo(OrderStatus.SETTLED);
+        }
+
+        @Test
+        @DisplayName("超管結算他人發起的 CLOSED 訂單 → 200")
+        void superAdminSettlesOthersOrder() throws Exception {
+            String owner = seedPayUser("pay-owner", 0);
+            String ming = seedPayUser("pay-ming", 500);
+            String orderId = seedClosedOrder(owner, ming);
+
+            mockMvc.perform(post("/order/pay_order")
+                            .header("Authorization", "Bearer " + adminToken)
+                            .contentType(MediaType.APPLICATION_JSON)
+                            .content("{\"orderId\":\"" + orderId + "\"}"))
+                    .andExpect(status().isOk());
+
+            assertThat(orderMapper.selectById(orderId).getStatus()).isEqualTo(OrderStatus.SETTLED);
         }
 
         @Test
