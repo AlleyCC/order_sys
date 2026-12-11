@@ -317,6 +317,18 @@ public class OrderService {
         }
     }
 
+    /** 手動結算(API 入口):限開團者、客服或超級管理員;排程自動結算走不帶 userId 的 payOrder */
+    public void payOrder(String orderId, String userId) {
+        Order order = orderMapper.selectById(orderId);
+        if (order == null) {
+            throw new ResourceNotFoundException("訂單不存在");
+        }
+        if (!order.getCreatedBy().equals(userId) && !canRescue(userId)) {
+            throw new ForbiddenException("僅開團者、客服或超級管理員可結算訂單");
+        }
+        payOrder(orderId);
+    }
+
     public void payOrder(String orderId) {
         Order order = orderMapper.selectById(orderId);
         if (order == null) {
