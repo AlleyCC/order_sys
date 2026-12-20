@@ -20,16 +20,8 @@ jobs:
           java-version: '25'
           cache: maven
 
-      - name: Make mvnw executable
-        run: chmod +x mvnw
-
       - name: Generate RSA keys for tests
-        run: |
-          mkdir -p key
-          openssl genrsa -out key/private_key.pem 2048
-          openssl rsa -in key/private_key.pem -pubout -out key/public_key.pem
-          openssl genrsa -out key/password_private.key 2048
-          openssl rsa -in key/password_private.key -pubout -out key/password_public.key
+        run: ./scripts/gen-keys.sh
 
       - name: Run tests
         run: ./mvnw --batch-mode test
